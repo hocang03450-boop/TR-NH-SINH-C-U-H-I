@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { QuestionType, CognitiveLevel, GeneratedQuestion, TFStatementConfig } from './types';
 import { COMPETENCY_INDICATORS, QUESTION_TYPES_LABEL, COGNITIVE_LEVELS_LABEL } from './constants';
 import { generateChemistryQuestion } from './services/geminiService';
@@ -30,6 +30,14 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [generatedQuestions, setGeneratedQuestions] = useState<GeneratedQuestion[]>([]);
+
+  // Load avatar from localStorage on mount
+  useEffect(() => {
+    const savedAvatar = localStorage.getItem('user_avatar');
+    if (savedAvatar) {
+      setAvatarUrl(savedAvatar);
+    }
+  }, []);
 
   const handleGenerate = async () => {
     setLoading(true);
@@ -109,8 +117,24 @@ const App: React.FC = () => {
   const handleAvatarUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      const url = URL.createObjectURL(file);
-      setAvatarUrl(url);
+      // Limit file size to ~2MB to avoid localStorage limits
+      if (file.size > 2 * 1024 * 1024) {
+        alert("Vui lòng chọn ảnh có kích thước nhỏ hơn 2MB.");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        setAvatarUrl(base64String);
+        try {
+          localStorage.setItem('user_avatar', base64String);
+        } catch (e) {
+          console.error("Cannot save avatar to localStorage", e);
+          alert("Không thể lưu ảnh do bộ nhớ trình duyệt đã đầy.");
+        }
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -146,7 +170,7 @@ const App: React.FC = () => {
                </span>
                
                {/* Avatar Circle */}
-               <label className="relative group cursor-pointer" title="Nhấn để tải ảnh đại diện">
+               <label className="relative group cursor-pointer" title="Nhấn để tải ảnh đại diện (Tự động lưu)">
                   <input 
                     type="file" 
                     accept="image/*" 
@@ -450,7 +474,7 @@ const App: React.FC = () => {
                     <span className="text-2xl">🧪</span>
                   </div>
                 </div>
-                <p className="text-purple-800 font-medium animate-pulse text-lg">Đang phân tích dữ liệu & tạo câu hỏi...</p>
+                <p className="text-purple-800 font-medium animate-pulse text-lg">Thầy Hồ Cang đang phân tích dữ liệu & tạo câu hỏi...</p>
                 <p className="text-purple-400 text-sm mt-2">Vui lòng đợi trong giây lát</p>
               </div>
             )}
